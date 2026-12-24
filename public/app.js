@@ -66,6 +66,11 @@ function family(k){
     if(k!=='family'&&k!==p.id)continue
     const parents=p.parents.length?' &nbsp; '+p.parents.map(link).join(' × '):''
     parts.push('<h3>'+esc(p.id)+' / '+local(p)+parents+'</h3><p>'+esc(p.voice)+'</p>')
+    const held=Object.keys(names).flatMap(right=>{
+      const latest=world.story?.last.findLast(e=>e.right===right)
+      return latest?.holder===p.id?[anchor('ruling-'+latest.n,right)]:[]
+    })
+    if(held.length)parts.push('<p class="note">Current rights / '+held.join(', ')+'</p>')
     if(p.memories.length)parts.push('<p class="verse">“'+local(p.memories.at(-1))+'”</p>')
     if(p.inheritance?.order)parts.push('<p>'+esc(p.inheritance.order.text)+'</p>')
     if(p.inheritance)parts.push('<p>Inherited will / '+anchor('ruling-'+p.inheritance.source,esc(p.inheritance.text))+'</p>')
@@ -160,11 +165,6 @@ const effects={
  hand:'Can propose a descendant with another family member after the first birth.'
 }
 const names={voice:'Voice',memory:'Memory',hand:'Hand'}
-const engravings={
- voice:'<path d="M4 33Q17 29 25 23Q30 20 36 24Q42 20 47 23Q57 29 68 33Q54 35 47 38Q35 42 25 38Q18 34 4 33ZM4 33Q19 51 36 51T68 33M6 33Q18 34 28 31Q36 34 44 31Q53 34 66 33M15 32Q25 28 29 26L36 28L43 26L56 32M12 36Q34 59 60 36M17 37Q36 52 55 37"/>'+Array.from({length:15},(_,i)=>'<path d="M'+(15+i*3)+' '+(35+4*Math.sin(i*Math.PI/14))+'l'+((i-7)/3)+' '+(1+8*Math.sin(i*Math.PI/14))+'"/>').join(''),
- memory:'<path d="M15 47C4 45 2 32 8 26Q7 18 16 16Q20 10 28 11Q37 5 44 11Q53 9 56 17Q65 17 64 28C70 36 66 44 59 45Q59 54 49 54L52 61H46L39 49Q34 50 30 45Q21 51 15 47ZM9 25Q15 21 19 25T27 21M14 46Q9 40 14 34Q21 33 17 28M16 16Q24 15 22 22M27 11Q34 15 31 21Q31 26 36 26M44 11Q42 17 37 17T35 22M56 17Q49 16 48 21T41 26M64 28Q59 23 55 25Q49 30 55 33M60 45Q55 42 51 45Q46 49 39 49M49 54Q41 52 39 47M30 45Q23 40 28 35T38 32Q44 34 47 29M22 44Q17 39 21 35T26 29M34 45Q26 40 34 36Q38 35 39 40T45 42M42 37Q47 31 51 37T59 36Q60 31 63 32M10 29Q5 34 10 38M25 16Q29 19 25 21M34 29Q27 28 29 25M46 13L42 20L38 22M55 20Q51 20 50 24M59 27L57 30M24 38L23 42M44 49L55 46M47 51L55 49M14 38L16 41M38 44L34 40M47 40L48 37M55 40L60 39"/>',
- hand:'<path d="M27 64L26 56Q18 50 16 42L9 33Q11 28 16 32L24 40L22 28L18 13Q19 9 22 11L31 30L30 8Q32 3 35 8L39 29L43 10Q45 6 48 10L46 32L54 20Q58 17 59 22L53 38Q52 49 43 56L43 64M26 39Q37 39 36 51M26 35Q33 29 45 34M30 37Q39 36 44 40M44 37Q37 42 40 51M27 56Q34 54 42 56M28 59L41 60M29 62L40 63M22 20L25 19M24 24L26 23M31 15L35 14M32 22L36 21M43 18L46 19M41 24L46 25M52 28L55 30M49 35L52 37M15 37L18 35M24 43Q30 47 32 53M21 42Q26 50 29 52M44 50L49 40M42 49L46 38M26 30L28 32M32 26L34 31M42 30L43 27"/>'
-}
 const num=n=>String(n).padStart(3,'0')
 const linkDecision=e=>anchor('ruling-'+e.n,esc(e.stake))
 function outcome(e){
@@ -172,7 +172,7 @@ function outcome(e){
  return subject+(e.previous===e.holder?' keeps the ':' takes the ')+e.right+(e.previous&&e.previous!==e.holder?' from '+esc(e.previous):'')+(e.will?'. '+esc(e.will.owner[0].toUpperCase()+e.will.owner.slice(1))+' writes the will':'')
 }
 function award(e){
- return '<a class="verdict" href="#ruling-'+e.n+'">'+outcome(e)+' ↗</a>'
+ return '<a class="verdict" href="#ruling-'+e.n+'">'+outcome(e)+'.</a>'
 }
 function briefing(){
  const t=world?.story
@@ -184,8 +184,9 @@ function briefing(){
  const will=t?.will
  if(!born&&will?.order&&t.last.some(e=>e.will))$('#motto').innerHTML=anchor('ruling-'+t.last.findLast(e=>e.will)?.n,esc(will.order.text))
  const value=world?.ledger?.lamports||0
- $('#birth').innerHTML=born?'<span>Filius was born<b>'+date(world.cast[2].at)+'</b></span>':
-   '<span>Birth of Filius<b>'+(value?sol(value).slice(0,-4):'0.00')+' / 0.15 SOL</b></span><meter aria-label="Creator Rewards" value="'+value+'" max="150000000"></meter><small>Creator Rewards'+(world&&!world.ledger.address?' · awaiting wallet':'')+'</small>'
+ $('#birth').textContent=born?'Filius was born on '+date(world.cast[2].at):
+   !world?.ledger.address?'Filius is born at 0.15 SOL in Creator Rewards.':
+   'Birth of Filius · '+(value?sol(value).slice(0,-4):'0.00')+' / 0.15 SOL'
  $('.top').innerHTML='<span>'+(current?'Chapter '+num(current.book)+' &nbsp;/&nbsp; '+['I','II','III'][current.part-1]+'. '+names[current.right]:'Imago Dei')+'</span>'+(active?'<b class="live">Live</b>':'<b>Archive</b>')
  $('#title').textContent=current?.title||'The First Inheritance'
  $('#question').textContent=current?.question||'Whose memory will the child wake up with?'
@@ -203,10 +204,6 @@ function briefing(){
  log.scrollTop=keep?.id&&$('#'+keep.id)?$('#'+keep.id).offsetTop-offset:log.scrollHeight
  log.onscroll=()=>log.classList.toggle('past',log.scrollTop>5)
  log.onscroll()
- $('#rights').innerHTML=Object.keys(names).map(r=>{
-   const event=events.findLast(e=>e.right===r)
-   return '<a class="'+(current?.right===r?'active':'')+'" href="#'+(event?'ruling-'+event.n:'readme')+'" title="'+effects[r]+'"><svg aria-hidden="true" viewBox="0 0 72 70" stroke="currentColor" fill="none" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round">'+engravings[r]+'</svg><strong>'+names[r]+'</strong><small>'+esc(t?.owners[r]||'unclaimed')+'</small></a>'
- }).join('')
 }
 function render(){
  const k=section(),home=k==='room'
