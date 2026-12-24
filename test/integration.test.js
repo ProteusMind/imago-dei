@@ -240,3 +240,21 @@ test('the will locks out one parent for the entire birth chapter, even on restar
    assert.ok(lines.every(l=>l.actor!==w.excluded))
  }
 })
+
+test('when an old line is repeated, change the brief and retry without losing a scene',async()=>{
+ let now=0,calls=0
+ const d=db()
+ const e=engine(d,opts,ctx=>{
+   const out=make(ctx)
+   calls++
+   if(calls===2)out.scenes[1].turns[2]=d.recent()[0].en
+   if(calls===3){assert.ok(ctx.retry);assert.deepEqual(ctx.previous,[]);assert.equal(ctx.exhibit,null)}
+   return out
+ },()=>now)
+ for(let i=0;i<12;i++){await e.tick();now+=7000}
+ assert.equal(e.snapshot().status,'invalid_output')
+ await e.tick()
+ assert.equal(e.snapshot().status,'running')
+ assert.equal(e.snapshot().count,13)
+ assert.equal(d.decisions(100).length,3)
+})
