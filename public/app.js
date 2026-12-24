@@ -81,6 +81,7 @@ function ledger(){
     'Direct SOL and WSOL claims to this wallet since '+date(world.created)+'. '+
     'May include other mints.'+'<br><a href="https://solscan.io/account/'+b.address+'">'+b.address.slice(0,8)+'…'+b.address.slice(-8)+'</a></p>':
     '<p>'+'Waiting for the creator wallet.'+'</p>'
+  if(world.cast.length===2)html+='<p class="note">first birth / '+sol(b.lamports)+' of 0.15 SOL</p>'
   if(b.address&&b.status!=='ready')html+='<p>'+'Tracker'+' / '+esc(b.status)+'</p>'
   html+='<h3>'+'proposals / no payments'+'</h3>'
   if(!world.proposals.length)html+='<p>'+'No requests yet.'+'</p>'
@@ -103,7 +104,7 @@ async function page(k){
   const current=++version
   if(k==='readme'){
     title='Imago Dei'
-    body='<p class="verse">'+'In the image of God.'+'</p><p>'+'We made Pater and Mater. They want to build a single body for their family. Who will use it first?'+'</p><p>'+'The portrait is made of letters from the conversation. Hover over it to see the original image.'+'</p><p class="note">'+'A generative fiction experiment. One language model writes the voices in batches. Each character has its own memories. The first birth is scheduled. Later descendants are proposed by the characters. The ledger records requests. No hardware is connected.'+'</p>'
+    body='<p class="verse">'+'In the image of God.'+'</p><p>'+'We made Pater and Mater. They want to build a single body for their family. Who will use it first?'+'</p><p>'+'The portrait is made of letters from the conversation. Hover over it to see the original image.'+'</p><p class="note">'+'A generative fiction experiment. One language model writes the voices in batches. Each character has its own memories. Filius is born once confirmed Creator Rewards reach 0.15 SOL. Later descendants are proposed by the characters. The ledger records requests. No hardware is connected.'+'</p>'
   }else if(k==='ledger'){
     title='Ledger';body=ledger()
   }else if(k==='family'||world.cast.some(a=>a.id===k)){
@@ -132,7 +133,7 @@ function render(){
   bottom(k)
   if(!home){$('#index').innerHTML='';if(world)page(k);return}
   $('#sheet').innerHTML=''
-  $('#motto').textContent=world?.cast.length===2?'Two machines are about to have a child.':
+  $('#motto').textContent=world?.cast.length===2?'Two machines are preparing for their first child.':
     world?.cast.length>3?'Two machines started a family. They have one body to build.' : caption()
   $('#index').innerHTML=nav()
   const lines=world?.lines??[]

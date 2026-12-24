@@ -67,7 +67,7 @@ export function serve(db,options,model=makeModel(db,options)){
   let timers=[]
   return {http,family,rewards,start(){
     family.tick();rewards.tick()
-    timers=[setInterval(()=>family.tick(),500),setInterval(()=>rewards.tick(),15000)]
+    timers=[setInterval(()=>family.tick(),500),setInterval(()=>rewards.tick(),5000)]
   },stop(){timers.forEach(clearInterval);family.stop();http.close()}}
 }
 

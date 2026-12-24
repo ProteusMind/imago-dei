@@ -16,12 +16,13 @@ function make(ctx){
  memory:{actor:'pater',...part},proposal:{...part,item:'camera'},
  birth:{name:'oculus',other:ctx.cast.find(c=>c.id!==ctx.lead).id,...part}}
 }
-test('two founders, one scheduled birth, then model-driven children, memories and proposals',async()=>{
+test('two founders, one funded birth, then model-driven children, memories and proposals',async()=>{
  let now=0
- const store=db(),e=engine(store,opts,make,()=>now)
+ const store=db(),e=engine(store,{...opts,address:'a'},make,()=>now)
  await e.tick();assert.equal(e.snapshot().cast.length,2)
  for(now=1000;now<30000;now+=1000)await e.tick()
  assert.equal(e.snapshot().cast.length,2)
+ store.sync('a',{},[{signature:'s1',at:now,lamports:150000000}])
  await e.tick();assert.equal(e.snapshot().cast[2].at,30000)
  assert.equal(e.snapshot().cast[2].memories[0].from,'pater')
  for(;now<150000;now+=1000)await e.tick()
@@ -134,4 +135,41 @@ test('Pump v2 and PumpSwap receipts require real WSOL accounts owned by the reci
  tx.meta.preTokenBalances[1].owner='other'
  assert.equal(claimAmount(tx,'a'),0)
  }
+})
+
+test('time, other wallets, duplicate receipts and even 149999999 lamports do not trigger birth',async()=>{
+ let at=0
+ const d=db(),o={...opts,address:'target'}
+ const build=()=>engine(d,o,make,()=>at)
+ const e=build()
+ await e.tick()
+ at=86400000
+ await e.tick()
+ assert.equal(e.snapshot().cast.length,2)
+ const credit=(address,signature,lamports)=>d.sync(address,{},[{signature,lamports,at}])
+ credit('other','a',500000000)
+ credit('target','b',149999999)
+ credit('target','b',149999999)
+ await e.tick()
+ assert.equal(e.snapshot().cast.length,2)
+ assert.equal(e.snapshot().capacity,2)
+ credit('target','c',1)
+ await e.tick()
+ assert.equal(e.snapshot().cast[2].trigger.lamports,150000000)
+ assert.equal(e.snapshot().cast[2].id,'filius')
+ const after=build()
+ credit('target','d',150000000)
+ await after.tick()
+ assert.equal(after.snapshot().cast.filter(c=>c.id==='filius').length,1)
+})
+test('crossing the threshold while generation is in flight discards the obsolete scene',async()=>{
+ const d=db()
+ let resolve
+ const e=engine(d,{...opts,address:'target'},ctx=>new Promise(done=>{resolve=()=>done(make(ctx))}))
+ const old=e.tick()
+ await Promise.resolve()
+ d.sync('target',{},[{signature:'one',at:0,lamports:151000000}])
+ await e.tick();resolve();await old
+ assert.equal(e.snapshot().cast.length,3)
+ assert.equal(e.snapshot().count,0)
 })

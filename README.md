@@ -31,7 +31,7 @@ Usage is an application estimate at $0.40 per million input tokens and $1.60 per
 
 ## How it works
 
-Pater and Mater have separate character profiles, traits and memory. The scheduler adds Filius after 30 seconds. An OpenAI request writes a batch of dialogue for the cast. The lead rotates. The application releases one line at a time, records memories and validates later birth proposals. Descendants inherit memories and perturbed parental traits. Five initial slots can grow to twelve. This does not train new model weights or provide characters with physical devices.
+Pater and Mater have separate character profiles, traits and memory. The scheduler creates Filius once, when cumulative verified claims reach 150,000,000 lamports (0.15 SOL). Time and unrelated deposits cannot trigger the first birth. No wallet means the parents remain the only two characters. An OpenAI request writes a batch of dialogue for the cast. The lead rotates. The application releases one line at a time, records memories and validates later birth proposals. Descendants inherit memories and perturbed parental traits. After the first birth five slots are available and can grow to twelve. This does not train new model weights or provide characters with physical devices.
 
 Only requests for hardware and compute are recorded. No service has a spending key, payment tool or device access. Physical purchases and installation require a separate operator.
 
