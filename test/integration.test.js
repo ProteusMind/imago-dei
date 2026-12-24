@@ -11,10 +11,14 @@ import { claimAmount,tracker } from '../lib/rewards.js'
 const opts=settings({ENGINE_MODE:'active',OPENAI_API_KEY:'only-a-test'})
 const db=()=>openArchive(null,'test')
 const part={en:'lens',ru:'линза'}
+let serial=0
 function make(ctx){
- return {lines:ctx.cast.slice(0,2).map(({id},i)=>({actor:id,en:'hello '+i,ru:'привет '+i})),
- memory:{actor:'pater',...part},proposal:{...part,item:'camera'},
- birth:{name:'oculus',other:ctx.cast.find(c=>c.id!==ctx.lead).id,...part}}
+ const seq=++serial
+ return {title:'book '+seq,scenes:['voice','memory','hand'].map((right,i)=>({
+    question:'who wins '+right+'?',holder:i===1?ctx.rival:ctx.lead,decree:right+' awarded in '+seq,
+    turns:[1,2,3,4].map(n=>right+' '+seq+' '+n)})),
+ proposal:{...part,item:'camera'},
+ birth:{name:'oculus',other:ctx.cast.find(c=>c.id!==(ctx.rights.hand||ctx.lead)).id,...part}}
 }
 test('two founders, one funded birth, then model-driven children, memories and proposals',async()=>{
  let now=0
@@ -48,7 +52,7 @@ test('disk restart restores world and queue; separate archives share daily cap',
  await engine(d,opts,make).tick()
  assert.equal(d.reserve('day',50,65,2),true)
  d.close();d=openArchive(dir,'a')
- assert.equal(d.load().pending.length,1)
+ assert.equal(d.load().pending.length,11)
  assert.equal(d.recent()[0].n,1)
  d.close();d=openArchive(dir,'b')
  assert.equal(d.reserve('day',20,65,2),false)
@@ -177,4 +181,38 @@ test('crossing the threshold while generation is in flight discards the obsolete
  await e.tick();resolve();await old
  assert.equal(e.snapshot().cast.length,3)
  assert.equal(e.snapshot().count,0)
+})
+
+test('every four lines award a right, archive the evidence and enforce the will on birth',async()=>{
+ let now=0
+ const d=db(),options={...opts,address:'a'}
+ const build=()=>engine(d,options,make,()=>now)
+ let e=build()
+ for(let i=1;i<=12;i++){
+   await e.tick()
+   assert.equal(d.decisions(100).length,Math.floor(i/4))
+   if(i===6){e.stop();e=build()}
+   now+=7000
+ }
+ const state=e.snapshot()
+ assert.deepEqual(state.story.owners,{voice:'pater',memory:'mater',hand:'pater'})
+ assert.equal(state.story.will.owner,'pater')
+ assert.equal(d.decision(8).lines.length,4)
+ assert.deepEqual(d.decisions(12).map(x=>x.n),[8,4])
+ assert.equal(d.load().pending[0].actor,'pater')
+ d.sync('a',{},[{signature:'s1',at:now,lamports:150000000}])
+ await e.tick()
+ const born=e.snapshot()
+ assert.equal(born.lines.at(-1).actor,'filius')
+ assert.equal(born.cast[2].memories[0].en,d.decision(8).event.stake)
+ assert.equal(born.cast[2].inheritance.source,12)
+})
+test('a repeated exchange or invented winner cannot award a right',async()=>{
+ for(const mutate of [s=>s.holder='filius',s=>s.turns.fill('say that again')]){
+  const d=db()
+  const e=engine(d,opts,ctx=>{const out=make(ctx);mutate(out.scenes[2]);return out})
+  await e.tick()
+  assert.equal(e.snapshot().count,0)
+  assert.deepEqual(d.decisions(12),[])
+ }
 })

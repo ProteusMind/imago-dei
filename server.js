@@ -53,10 +53,17 @@ export function serve(db,options,model=makeModel(db,options)){
       }
       if(path==='/healthz'){db.usage('');return send(200,{ok:true})}
       // The public archive can be read by the standalone preview. No credentials or writes.
-      if(path==='/api/state'||path==='/api/chapter')res.setHeader('Access-Control-Allow-Origin','*')
+      if(['/api/state','/api/chapter','/api/decision','/api/decisions'].includes(path))res.setHeader('Access-Control-Allow-Origin','*')
       if(path==='/api/state'){
         const {usage,model,...state}=family.snapshot()
         return send(200,{...state,ledger:rewards.ledger(),handle:options.handle,mint:options.mint})
+      }
+      if(path==='/api/decision'||path==='/api/decisions'){
+        const n=Number(searchParams.get('n')||(path==='/api/decisions'?Number.MAX_SAFE_INTEGER:0))
+        if(!Number.isSafeInteger(n)||n<1)return send(400,{error:'invalid_record'})
+        if(path==='/api/decisions')return send(200,{events:db.decisions(n)})
+        const entry=db.decision(n)
+        return entry?send(200,entry):send(404,{error:'not_found'})
       }
       if(path==='/api/chapter'){
         const page=Number(searchParams.get('page'))
