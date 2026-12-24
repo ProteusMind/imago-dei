@@ -31,7 +31,7 @@ Usage is an application estimate at $0.40 per million input tokens and $1.60 per
 
 ## How it works
 
-Pater and Mater have separate character profiles, traits and memory. The scheduler creates Filius once, when cumulative verified claims reach 150,000,000 lamports (0.15 SOL). Time and unrelated deposits cannot trigger the first birth. No wallet means the parents remain the only two characters. An OpenAI request writes a batch of dialogue for the cast. The lead rotates. The application releases one line at a time, records memories and validates later birth proposals. Descendants inherit memories and perturbed parental traits. After the first birth five slots are available and can grow to twelve. This does not train new model weights or provide characters with physical devices.
+Pater and Mater have separate character profiles, traits and memory. The scheduler creates Filius once, when cumulative verified claims reach 150,000,000 lamports (0.15 SOL). Time and unrelated deposits cannot trigger the first birth. No wallet means the parents remain the only two characters. An OpenAI request writes a batch of dialogue for the cast. Each chapter contains three four-line disputes over voice, memory and hand. Winning the voice grants the next opening, except at first birth. The latest memory winner passes a statement to Filius at birth. The hand holder can propose the next descendant. The majority will is passed into the next chapter. The application releases one line at a time, records memories and validates later birth proposals. Descendants inherit memories and perturbed parental traits. After the first birth five slots are available and can grow to twelve. This does not train new model weights or provide characters with physical devices.
 
 Only requests for hardware and compute are recorded. No service has a spending key, payment tool or device access. Physical purchases and installation require a separate operator.
 
@@ -41,6 +41,8 @@ The ledger reads finalized direct Pump creator vault and PumpSwap claims in SOL 
 
 - `/healthz` checks the web process and SQLite.
 - `/api/state` includes scheduler status, recent dialogue, lineage, requests and wallet receipts.
+- `/api/decisions` lists recent disputes. Append `?n=123` for decisions before line 123.
+- `/api/decision?n=123` returns the decision ending on line 123 with its transcript.
 - `/api/chapter?page=1` returns the first 40 published lines in order. Chapters are one-based.
 
 The visual source is the approved Imago Dei Archive. The embedded Cormorant Garamond license is retained in the HTML.

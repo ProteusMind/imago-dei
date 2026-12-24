@@ -15,7 +15,7 @@ let serial=0
 function make(ctx){
  const seq=++serial
  return {title:'book '+seq,scenes:['voice','memory','hand'].map((right,i)=>({
-    question:'who wins '+right+'?',holder:i===1?ctx.rival:ctx.lead,decree:right+' awarded in '+seq,
+    question:'who wins '+right+'?',holder:i===1?ctx.rival:ctx.lead,
     turns:[1,2,3,4].map(n=>right+' '+seq+' '+n)})),
  proposal:{...part,item:'camera'},
  birth:{name:'oculus',other:ctx.cast.find(c=>c.id!==(ctx.rights.hand||ctx.lead)).id,...part}}
@@ -198,6 +198,10 @@ test('every four lines award a right, archive the evidence and enforce the will 
  assert.deepEqual(state.story.owners,{voice:'pater',memory:'mater',hand:'pater'})
  assert.equal(state.story.will.owner,'pater')
  assert.equal(d.decision(8).lines.length,4)
+ for(const event of d.decisions(100)){
+   const quote=d.decision(event.n).lines.findLast(l=>l.actor===event.holder)
+   assert.equal(event.stake,quote.en)
+ }
  assert.deepEqual(d.decisions(12).map(x=>x.n),[8,4])
  assert.equal(d.load().pending[0].actor,'pater')
  d.sync('a',{},[{signature:'s1',at:now,lamports:150000000}])
