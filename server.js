@@ -20,7 +20,7 @@ export function settings(e) {
   if(!Number.isSafeInteger(limit)||limit<0||limit>2000000)throw Error('Invalid DAILY_USD_LIMIT')
   return {address,mint,handle,limit,edition:e.ARCHIVE_ID||'test-01',active:e.ENGINE_MODE==='active',
     helius:e.HELIUS_API_KEY,key:e.OPENAI_API_KEY,delay:integer('TURN_SECONDS',7,5,3600)*1000,
-    maxCalls:integer('DAILY_CALL_LIMIT',1400,0,1600),step:integer('CAPACITY_STEP_LAMPORTS',1e9,1,1e15)}
+    maxCalls:integer('DAILY_CALL_LIMIT',3600,0,4000)}
 }
 
 export function serve(db,options,model=makeModel(db,options)){
@@ -53,16 +53,16 @@ export function serve(db,options,model=makeModel(db,options)){
       }
       if(path==='/healthz'){db.usage('');return send(200,{ok:true})}
       // The public archive can be read by the standalone preview. No credentials or writes.
-      if(['/api/state','/api/chapter','/api/decision','/api/decisions'].includes(path))res.setHeader('Access-Control-Allow-Origin','*')
+      if(['/api/state','/api/chapter','/api/action','/api/actions'].includes(path))res.setHeader('Access-Control-Allow-Origin','*')
       if(path==='/api/state'){
         const {usage,model,...state}=family.snapshot()
         return send(200,{...state,ledger:rewards.ledger(),handle:options.handle,mint:options.mint})
       }
-      if(path==='/api/decision'||path==='/api/decisions'){
-        const n=Number(searchParams.get('n')||(path==='/api/decisions'?Number.MAX_SAFE_INTEGER:0))
+      if(path==='/api/action'||path==='/api/actions'){
+        const n=Number(searchParams.get('n')||(path==='/api/actions'?Number.MAX_SAFE_INTEGER:0))
         if(!Number.isSafeInteger(n)||n<1)return send(400,{error:'invalid_record'})
-        if(path==='/api/decisions')return send(200,{events:db.decisions(n)})
-        const entry=db.decision(n)
+        if(path==='/api/actions')return send(200,{events:db.actions(n)})
+        const entry=db.action(n)
         return entry?send(200,entry):send(404,{error:'not_found'})
       }
       if(path==='/api/chapter'){
