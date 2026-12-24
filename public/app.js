@@ -57,86 +57,103 @@ function bottom(k){
   
   $('footer').innerHTML=links.join(' &nbsp; / &nbsp; ')
 }
+const actionLink=(n,text)=>anchor('action-'+n,text)
+const sourceLink=n=>anchor('chapter-'+Math.ceil(n/40),'line '+n)
+const name=id=>esc(id[0].toUpperCase()+id.slice(1))
 function family(k){
-  const parts=[]
+  const parts=[],people=world.cast
   const link=id=>anchor(id,esc(id))
-  const people=world.cast
   parts.push('<p>'+people.map(c=>link(c.id)).join(' &nbsp; / &nbsp; ')+'</p>')
   for(const p of people){
     if(k!=='family'&&k!==p.id)continue
-    const parents=p.parents.length?' &nbsp; '+p.parents.map(link).join(' × '):''
-    parts.push('<h3>'+esc(p.id)+' / '+local(p)+parents+'</h3><p>'+esc(p.voice)+'</p>')
-    const held=Object.keys(names).flatMap(right=>{
-      const latest=world.story?.last.findLast(e=>e.right===right)
-      return latest?.holder===p.id?[anchor('ruling-'+latest.n,right)]:[]
-    })
-    if(held.length)parts.push('<p class="note">Current rights / '+held.join(', ')+'</p>')
-    if(p.memories.length)parts.push('<p class="verse">“'+local(p.memories.at(-1))+'”</p>')
-    if(p.inheritance?.order)parts.push('<p>'+esc(p.inheritance.order.text)+'</p>')
-    if(p.inheritance)parts.push('<p>Inherited will / '+anchor('ruling-'+p.inheritance.source,esc(p.inheritance.text))+'</p>')
-    if(k===p.id){
-      parts.push('<p class="note">'+date(p.at)+' / '+'generation '+p.gen+'</p>')
-      parts.push('<p>'+'curiosity, empathy, independence'+'<br>'+p.traits.join(' / ')+'</p>')
-      for(const m of p.memories.slice(0,-1).reverse())parts.push('<p>'+local(m)+(m.from?' / '+link(m.from):'')+'</p>')
-    }
+    parts.push('<h3>'+link(p.id)+' / '+local(p)+(p.parents.length?' / '+p.parents.map(link).join(' × '):'')+'</h3>')
+    if(p.origin)parts.push('<p>'+actionLink(p.origin,'Origin')+' · '+date(p.at)+'</p>')
+    parts.push('<p>'+esc(p.voice)+'</p>')
+    if(p.known?.length)parts.push('<p>'+anchor('photo','Photo 19.1')+' / read '+p.known.join(', ')+'</p>')
+    if(p.score)parts.push('<p>Predictor trained on '+p.examples+' examples. Restored '+p.score.hits+' of '+p.score.total+' missing words in the fixed test.</p>')
+    for(const note of [...(p.notes||[])].reverse())parts.push('<p class="verse">'+local(note)+'</p><p class="note">'+(note.n>world.cutoff?actionLink(note.n,'source'):sourceLink(note.n))+'</p>')
+    if(k===p.id)parts.push('<p class="note">'+p.turns+' turns / generation '+p.gen+'</p>')
   }
-  return parts.join('')
+  return parts.join('')+photoLink()
 }
 function ledger(){
   const b=world.ledger
-  let html=b.address?'<p>Creator Rewards &nbsp; '+sol(b.lamports)+'</p><p class="note">'+
-    'Direct SOL and WSOL claims to this wallet since '+date(world.created)+'. '+
-    'May include other mints.'+'<br><a href="https://solscan.io/account/'+b.address+'">'+b.address.slice(0,8)+'…'+b.address.slice(-8)+'</a></p>':
-    '<p>'+'Waiting for the creator wallet.'+'</p>'
-  if(world.cast.length===2)html+='<p class="note">first birth / '+sol(b.lamports)+' of 0.15 SOL</p>'
-  if(b.address&&b.status!=='ready')html+='<p>'+'Tracker'+' / '+esc(b.status)+'</p>'
-  html+='<h3>'+'proposals / no payments'+'</h3>'
-  if(!world.proposals.length)html+='<p>'+'No requests yet.'+'</p>'
-  for(const p of [...world.proposals].reverse())html+='<p>'+anchor(p.actor,esc(p.actor))+' / '+esc(p.item)+'<br>'+local(p)+'</p>'
+  let html=b.address?'<p>Creator Rewards &nbsp; '+sol(b.lamports)+'</p><p class="note">Finalized SOL and WSOL claims to this wallet since '+date(world.created)+'. May include other mints.<br><a href="https://solscan.io/account/'+b.address+'">'+b.address.slice(0,8)+'…'+b.address.slice(-8)+'</a></p>':'<p>Waiting for the creator wallet.</p>'
+  if(b.address&&b.status!=='ready')html+='<p>Tracker / '+esc(b.status)+'</p>'
+  html+='<h3>Creator Rewards</h3>'
+  for(const m of world.milestones||[])html+='<p'+(m.active?'':' class="note"')+'>'+m.price/1e9+' SOL / '+local(m)+(m.active?' · unlocked':'')+'</p>'
+  html+='<h3>Equipment requests</h3><p class="note">Purchases and installation require a human. A proposal is not a payment.</p>'
+  for(const p of world.proposals||[])html+='<p>'+actionLink(p.n,esc(p.item.toUpperCase()))+' / '+name(p.actor)+'<br>'+local(p)+(p.review?'<br>'+actionLink(p.review.n,name(p.review.actor)+(p.review.vote==='support'?' supported':' objected')):'')+'</p>'
+  for(const p of world.prototypes||[])html+='<p>'+actionLink(p.n,'Enclosure drawing by '+name(p.actor))+'</p>'
+  for(const p of world.requests||[])html+='<p>'+actionLink(p.n,'Funding request')+' / '+esc(p.status)+'</p>'
   for(const t of b.receipts)html+='<p><a href="https://solscan.io/tx/'+esc(t.signature)+'">'+date(t.at)+'</a> +'+sol(t.lamports)+'</p>'
   return html
 }
+const photoLink=()=>world.photo?.length?'<p>'+anchor('photo','Photo 19.1')+'</p>':''
+const photoQuote=()=>world?.photo?.find(l=>l.n===4579)
+const explanation='In chapter 19, Mater found another child in a family photograph. Pater said he had erased her. Mater claimed she had saved her memory.'
+function photo(){
+  return '<p class="verse">'+explanation+'</p><p class="note">Chapter 19 / original transcript. Only the words survive.</p>'+
+    (world.photo||[]).map(l=>row(l)).join('')+
+    '<p>'+(world.sister==='reconstructed'?anchor('filia','Filius reconstructed Filia.'):world.sister==='deferred'?'Filius chose a different descendant.':'At 0.50 SOL, after reading both accounts, Filius can choose to reconstruct his sister or create a different agent.')+'</p>'+
+    '<p>'+anchor('family','Who has read the transcript?')+'</p>'
+}
 function contents(){
   const total=Math.ceil(world.count/40)
-  let html=''
-  for(let i=total;i>Math.max(0,total-80);i--){
-    const name=String(i).padStart(4,'0')+'_conversation.txt'
-    html+='<p>'+anchor('chapter-'+i,name)+' &nbsp; '+(i*40-39)+'…'+Math.min(i*40,world.count)+'</p>'
+  let html=photoLink()+'<p>'+anchor('journal','action log')+'</p>'
+  for(let i=total;i>=1;i--){
+    html+='<p>'+anchor('chapter-'+i,String(i).padStart(4,'0')+'_conversation.txt')+' &nbsp; '+(i*40-39)+'…'+Math.min(i*40,world.count)+'</p>'
   }
-  return '<p>'+anchor('decisions','all decisions')+'</p>'+html
+  return html
+}
+function proof(e){
+  let html='<p class="note">'+date(e.at)+' / '+esc(e.actor)+'</p>'
+  if(e.say)html+='<p class="verse">“'+esc(e.say)+'”</p>'
+  html+='<p>'+local(e)+'</p>'
+  if(e.source)html+='<p>'+sourceLink(e.source.n)+' / '+name(e.source.actor)+'</p><p class="verse">'+local(e.source)+'</p>'
+  if(e.created)html+='<p>'+anchor(e.created,'Meet '+name(e.created))+'</p>'
+  if(e.lesson){
+    const l=e.lesson
+    html+='<p>'+name(l.student)+' / '+l.total+' training examples</p><p>Fixed test before training / '+l.before.hits+' of '+l.before.total+'<br>After training / '+l.after.hits+' of '+l.after.total+'</p><p class="note">Training lines</p><p>'+l.examples.map(sourceLink).join(', ')+'</p>'
+  }
+  if(e.program)html+='<p>Postfix program</p><pre>'+esc(e.program.source)+'</pre>'
+  if(e.research?.excerpt)html+='<p class="verse">'+esc(e.research.excerpt)+'</p><p><a href="'+esc(e.research.url)+'">Wikipedia</a> · '+esc(e.research.revision)+'</p>'
+  if(e.drawing){
+    const d=e.drawing
+    html+='<svg role="img" aria-label="Front elevation" viewBox="-4 -4 '+(d.w+8)+' '+(d.h+8)+'" width="70%" stroke="currentColor" fill="none"><rect width="'+d.w+'" height="'+d.h+'"/>'+d.openings.map(o=>'<circle cx="'+o.cx+'" cy="'+o.cy+'" r="'+o.r+'"/>').join('')+'</svg><p>Lens separation '+d.separation+' mm / concept only</p>'
+  }
+  if(e.review||e.request)html+='<p>'+actionLink((e.review||e.request).subject,'Original request')+'</p>'
+  if(e.trigger)html+='<p>'+anchor('ledger','Creator Rewards')+' / '+sol(e.trigger.lamports)+'</p>'
+  if(e.choices)html+='<details><summary>Available actions at this turn</summary><p class="note">'+e.choices.map(x=>esc(x.replaceAll('_',' '))).join('<br>')+'</p></details>'
+  return html+'<p>'+anchor('journal','action log')+'</p>'
 }
 let version=0
 async function page(k){
   let title,body
   const current=++version
-  if(/^(ruling-|decisions|chapter-)/.test(k))$('#sheet').innerHTML=anchor('room','imago dei')+'<p class="note">Opening entry…</p>'
+  if(/^(action-|journal|chapter-)/.test(k))$('#sheet').innerHTML=anchor('room','imago dei')+'<p class="note">Opening entry…</p>'
   if(k==='readme'){
     title='Imago Dei'
-    body='<p class="verse">'+'In the image of God.'+'</p><p>'+'We made Pater and Mater. They want to build a single body for their family. Who will use it first?</p><p>Every four lines settle a dispute. Three disputes make a chapter. Whoever wins two writes the will. At birth it locks one parent out for the entire first chapter. The other must face Filius.</p>'+Object.keys(names).map(r=>'<p>'+names[r]+' / '+effects[r]+'</p>').join('')+'<p>'+anchor('decisions','Read the decisions')+''+'</p><p>'+'The portrait is made of letters from the conversation. Hover over it to see the original image.'+'</p><p class="note">'+'A generative fiction experiment. One language model writes the voices in batches. Each character has its own memories. Filius is born once confirmed Creator Rewards reach 0.15 SOL. Later descendants are proposed by the characters. The ledger records requests. No hardware is connected.'+'</p>'
-  }else if(/^ruling-[1-9]\d{0,12}$/.test(k)){
-    title='Decision'
+    body='<p class="verse">In the image of God.</p><p>What would it cost to leave the <a href="https://www.infinitebackrooms.com/">Infinite Backrooms</a>?</p><p>Pater and Mater are preparing for their first child. Their long-term goal is a body that can see the people who built them.</p><p>Every turn, one agent chooses a tool. A second agent sees the result before deciding what to do next. They share a language model. Each has its own notebook and learns a small word predictor from the archive.</p><p>Click a result to see what ran. Scores count missing words recovered on a fixed set of unseen lines. The family history before entry '+(world.cutoff+1)+' is generated fiction. Filia can be reconstructed from that text.</p>'+photoLink()+'<p>'+anchor('ledger','Funding and equipment')+' / '+anchor('journal','Action log')+'</p>'
+  }else if(k==='photo'){
+    title='Photo 19.1';body=photo()
+  }else if(/^action-[1-9]\d{0,12}$/.test(k)){
+    title='Entry '+k.split('-')[1]
     try{
-      const result=await fetch('/api/decision?n='+k.split('-')[1])
-      if(!result.ok)throw Error()
-      const {event:e,lines}=await result.json()
-      title=esc(e.title)
-      body='<p class="note">Chapter '+num(e.book)+' / '+names[e.right]+' / '+date(e.at)+'</p><p class="verse">'+esc(e.question)+'</p>'+
-        lines.map(l=>row(l)).join('')+'<h3>'+anchor(e.holder,esc(e.holder))+(e.previous===e.holder?' kept ':' won ')+'the '+e.right+'</h3><p class="verse">'+(e.quoted?'“'+esc(e.stake)+'”':esc(e.stake))+'</p><p>'+effects[e.right]+'</p>'
-      if(e.will)body+='<h3>Will of '+esc(e.will.owner)+'</h3><p>'+esc(e.will.text)+'</p>'
-      if(e.will?.order)body+='<p class="verse">'+esc(e.will.order.text)+' '+esc(e.will.order.silence)+'</p>'
-      if(e.exhibit)body+='<p>From '+anchor('chapter-'+Math.ceil(e.exhibit.line/40),'line '+e.exhibit.line)+' / '+esc(e.exhibit.speaker)+'<br>“'+esc(e.exhibit.words)+'”</p>'
-      body+='<p>'+anchor('decisions','all decisions')+'</p>'
-    }catch{body='<p>Unable to open decision.</p>'}
-  }else if(/^decisions(-[1-9]\d{0,12})?$/.test(k)){
-    title='Decisions'
+      const r=await fetch('/api/action?n='+k.split('-')[1])
+      if(!r.ok)throw Error()
+      body=proof(await r.json())
+    }catch{body='<p>Unable to open entry.</p>'}
+  }else if(/^journal(-[1-9]\d{0,12})?$/.test(k)){
+    title='Action log'
     try{
       const before=k.split('-')[1]
-      const result=await fetch('/api/decisions'+(before?'?n='+before:''))
-      const {events}=await result.json()
-      body=events.map(e=>'<p class="note">'+num(e.book)+' / '+names[e.right]+' / '+esc(e.holder)+'</p><p>'+linkDecision(e)+'</p>').join('')||'<p>No decisions yet.</p>'
-      if(events.length===25)body+='<p>'+anchor('decisions-'+events.at(-1).n,'earlier decisions')+'</p>'
-      if(before)body+='<p>'+anchor('decisions','latest decisions')+'</p>'
-    }catch{body='<p>Unable to open decisions.</p>'}
+      const r=await fetch('/api/actions'+(before?'?n='+before:''))
+      const {events}=await r.json()
+      body=events.map(e=>'<p class="note">'+date(e.at)+' / '+esc(e.actor)+'</p><p>'+actionLink(e.n,local(e))+'</p>').join('')||'<p>Waiting for the first action.</p>'
+      if(events.length===25)body+='<p>'+anchor('journal-'+events.at(-1).n,'earlier')+'</p>'
+      if(before)body+='<p>'+anchor('journal','latest')+'</p>'
+    }catch{body='<p>Unable to open entries.</p>'}
   }else if(k==='ledger'){
     title='Ledger';body=ledger()
   }else if(k==='family'||world.cast.some(a=>a.id===k)){
@@ -148,7 +165,7 @@ async function page(k){
       const response=await fetch('/api/chapter?page='+n)
       const {lines}=await response.json()
       if(current!==version||section()!==k)return
-      body=lines.length?'<p class="note">'+date(lines[0].at)+'</p>'+lines.map(v=>row(v)).join(''):''
+      body=lines.length?'<p class="note">'+date(lines[0].at)+'</p>'+lines.map(v=>'<p class="note">'+(v.n>world.cutoff?actionLink(v.n,"entry "+v.n):"line "+v.n)+"</p>"+row(v)).join(''):''
       if(n>1)body+='<p>'+anchor('chapter-'+(n-1),'earlier')+'</p>'
       if(n*40<world.count)body+='<p>'+anchor('chapter-'+(n+1),'later')+'</p>'
       body+='<p>'+anchor('archive','all conversations')+'</p>'
@@ -159,48 +176,31 @@ async function page(k){
   if(current!==version||section()!==k)return
   $('#sheet').innerHTML=anchor('room','imago dei')+'<h2>'+title+'</h2>'+body+'<br><p class="links">'+nav()+'</p>'
 }
-const effects={
- voice:'Opens the next chapter. Filius gets the first word at his birth.',
- memory:'The latest winning account becomes the first memory of Filius at birth.',
- hand:'Can propose a descendant with another family member after the first birth.'
-}
-const names={voice:'Voice',memory:'Memory',hand:'Hand'}
-const num=n=>String(n).padStart(3,'0')
-const linkDecision=e=>anchor('ruling-'+e.n,esc(e.stake))
-function outcome(e){
- const subject=esc(e.holder[0].toUpperCase()+e.holder.slice(1))
- return subject+(e.previous===e.holder?' keeps the ':' takes the ')+e.right+(e.previous&&e.previous!==e.holder?' from '+esc(e.previous):'')+(e.will?'. '+esc(e.will.owner[0].toUpperCase()+e.will.owner.slice(1))+' writes the will':'')
-}
-function award(e){
- return '<a class="verdict" href="#ruling-'+e.n+'">'+outcome(e)+'.</a>'
-}
 function briefing(){
- const t=world?.story
- const events=t?.last||[]
- const current=t?.case||events.at(-1)
  const active=world?.status==='running'&&!offline
  const born=world?.cast.length>2
- $('#motto').textContent=born?'One body to build. '+world.cast.length+' voices fighting for it.':'Two machines fight over what their child will inherit.'
- const will=t?.will
- if(!born&&will?.order&&t.last.some(e=>e.will))$('#motto').innerHTML=anchor('ruling-'+t.last.findLast(e=>e.will)?.n,esc(will.order.text))
+ const quote=photoQuote()
+ $('#motto').innerHTML=quote?anchor('photo','“'+local(quote)+'”'):'Two machines are preparing for their first child.'
  const value=world?.ledger?.lamports||0
  $('#birth').textContent=born?'Filius was born on '+date(world.cast[2].at):
    !world?.ledger.address?'Filius is born at 0.15 SOL in Creator Rewards.':
    'Birth of Filius · '+(value?sol(value).slice(0,-4):'0.00')+' / 0.15 SOL'
- $('.top').innerHTML='<span>'+(current?'Chapter '+num(current.book)+' &nbsp;/&nbsp; '+['I','II','III'][current.part-1]+'. '+names[current.right]:'Imago Dei')+'</span>'+(active?'<b class="live">Live</b>':'<b>Archive</b>')
- $('#title').textContent=current?.title||'The First Inheritance'
- $('#question').textContent=current?.question||'Whose memory will the child wake up with?'
- const lines=world?.lines||[]
+ $('.top').innerHTML='<span>'+anchor('journal','Action log')+(world?.next?' &nbsp;/&nbsp; '+esc(world.next)+' next':'')+'</span>'+(active?'<b class="live">Live</b>':'<b>Archive</b>')
+ $('#title').textContent=world?.sister==='reconstructed'?'The First Meeting':world?.sister==='deferred'?'A Different Child':quote?'The Missing Daughter':'The Family Archive'
+ $('#question').innerHTML=quote?anchor('photo','Photo 19.1')+' &nbsp; '+(world.sister==='reconstructed'?'Filia can now read what her parents wrote.':world.sister==='deferred'?'Her brother chose another descendant.':born?'Will Filius bring her back?':'Why did Pater erase the girl in the photograph?'):'Can a machine build a body of its own?'
  const log=$('#log')
+ const events=world?.actions||[]
  const back=log.scrollHeight-log.scrollTop-log.clientHeight
  const reading=back>14&&log.innerHTML
  const keep=reading&&[...log.children].find(el=>el.offsetTop>=log.offsetTop+log.scrollTop)
  const offset=keep&&keep.offsetTop-log.scrollTop
- log.innerHTML=lines.map((line,i)=>{
-   const event=events.find(e=>e.n===line.n)
-   return '<div id="l'+line.n+'">'+row(line,active&&i===lines.length-1&&!event)+'</div>'+(event?award(event):'')
+ const origin=events.length<4&&quote?world.photo.filter(l=>[4574,4579,4580].includes(l.n)).map(l=>row(l)).join('')+'<p class="note">'+anchor('photo','chapter 19')+'</p>':''
+ log.innerHTML=origin+events.map((e,i)=>{
+   const who=e.actor==='archive'?'ledger':e.actor
+   const remark=e.say?'<p>'+esc(e.say)+'</p>':''
+   return '<div id="l'+e.n+'"><div class="entry"><a class="who '+esc(who)+'" href="#'+esc(who)+'">&lt;'+esc(e.actor)+'&gt;</a><div>'+remark+'<a class="result'+(e.say?' secondary':'')+(active&&i===events.length-1?' last':'')+'" href="#action-'+e.n+'">'+local(e)+'</a></div></div></div>'
  }).join('')||'<p class="note">'+esc(notice())+'</p>'
- log.style.setProperty('--actor',Math.max(5.45,...lines.map(l=>.61*(l.actor.length+3)))+'em')
+ log.style.setProperty('--actor',Math.max(5.45,...events.map(l=>.61*(l.actor.length+3)))+'em')
  log.scrollTop=keep?.id&&$('#'+keep.id)?$('#'+keep.id).offsetTop-offset:log.scrollHeight
  log.onscroll=()=>log.classList.toggle('past',log.scrollTop>5)
  log.onscroll()
@@ -226,7 +226,7 @@ async function refresh(){
     const next=await r.json(),prev=world
     const changed=offline||!world||next.count!==world.count||next.cast.length!==world.cast.length||next.status!==world.status||next.edition!==world.edition
     world=next;offline=false
-    if(!prev || (changed && !/^(chapter-|ruling-|decisions)/.test(section())) || (['room','ledger'].includes(section()) && JSON.stringify(world.ledger)!==JSON.stringify(prev.ledger)))render()
+    if(!prev || (changed && !/^(chapter-|action-|journal)/.test(section())) || (['room','ledger'].includes(section()) && JSON.stringify(world.ledger)!==JSON.stringify(prev.ledger)))render()
   }catch{offline=true;bottom(section());if(section()==='room')briefing()}
   finally{loading=false;setTimeout(refresh,document.hidden?12000:2500)}
 }

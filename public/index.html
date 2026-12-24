@@ -46,9 +46,15 @@ h2{font:normal clamp(38px,4.1vw,85px)/1.02 corm,serif;letter-spacing:-.042em;mar
 .who.child{color:#fff}
 .last:after{content:'';display:inline-block;width:.52em;height:1em;vertical-align:-.16em;margin-left:.32em;background:#dedede;animation:blink 1.25s steps(1) infinite}
 @keyframes blink{50%{opacity:0}}
-.verdict{display:block;width:fit-content;max-width:100%;color:#b3ada4;font:italic 1.12em/1.35 'Times New Roman',serif;margin:1.12em 0;text-decoration:none;text-wrap:pretty}
-.verdict:hover,.verdict:focus-visible{color:var(--ink);text-decoration:underline}
-.verdict:last-child,.entry:last-child{margin-bottom:.15em}
+.result{display:block;width:fit-content;color:var(--ink);text-decoration:none;overflow-wrap:anywhere}
+.result.secondary{font:italic 1.1em/1.32 'Times New Roman',serif;color:#b3ada4;margin:.3em 0 0}
+.result:hover,.result:focus-visible{color:white;text-decoration:underline}
+.top a{color:inherit}
+#question a{color:#ccc8c1}
+#log>div{margin:1.5em 0}
+#log .note{margin:1em 0 2.2em}
+#sheet pre{white-space:pre-wrap}
+#sheet summary{cursor:pointer}
 footer{margin:2em auto;text-align:center;font-size:.85em;color:var(--faint);max-width:92%}
 footer:empty{display:none}
 #spread:not([hidden])+section+footer{margin:-3.6svh auto 0;padding-bottom:.8em}
@@ -80,7 +86,7 @@ h3{font:normal 1em/1.5 'Courier New',monospace;color:#b6ada1;margin:2em 0 .6em}
 }
 @media(max-width:540px){
  .entry{display:block}
- .entry p{display:inline}
+ .entry p{display:inline}.entry>div{display:inline}.entry>div .result{display:inline}.entry>div .secondary{display:block;margin-top:.35em}
  .who{margin-right:10px}
  .links{font-size:12px;gap:7px 3vw}
  .verse{font-size:18px}
