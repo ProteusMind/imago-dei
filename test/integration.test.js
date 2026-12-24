@@ -1,0 +1,135 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { mkdtempSync,rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { settings,serve } from '../server.js'
+import { engine,createChild } from '../lib/engine.js'
+import { openArchive } from '../lib/store.js'
+import { makeModel,price,dayOf } from '../lib/model.js'
+import { claimAmount,tracker } from '../lib/rewards.js'
+const opts=settings({ENGINE_MODE:'active',OPENAI_API_KEY:'only-a-test'})
+const db=()=>openArchive(null,'test')
+const part={en:'lens',ru:'линза'}
+function make(ctx){
+ return {lines:ctx.cast.slice(0,2).map(({id},i)=>({actor:id,en:'hello '+i,ru:'привет '+i})),
+ memory:{actor:'pater',...part},proposal:{...part,item:'camera'},
+ birth:{name:'oculus',other:ctx.cast.find(c=>c.id!==ctx.lead).id,...part}}
+}
+test('two founders, one scheduled birth, then model-driven children, memories and proposals',async()=>{
+ let now=0
+ const store=db(),e=engine(store,opts,make,()=>now)
+ await e.tick();assert.equal(e.snapshot().cast.length,2)
+ for(now=1000;now<30000;now+=1000)await e.tick()
+ assert.equal(e.snapshot().cast.length,2)
+ await e.tick();assert.equal(e.snapshot().cast[2].at,30000)
+ assert.equal(e.snapshot().cast[2].memories[0].from,'pater')
+ for(;now<150000;now+=1000)await e.tick()
+ const s=e.snapshot()
+ assert.equal(s.cast.length,4)
+ assert.equal(s.proposals.length,1)
+ assert.equal(s.cast[3].id,'oculus')
+ assert.ok(s.cast[3].traits.every(v=>v>=0&&v<=100))
+ for(const name of ['filius','<img>','ledger'])assert.equal(createChild(s.cast,'mater',{...part,name,other:'pater'},now),null)
+ assert.deepEqual(store.chapter(1).map(l=>l.n),Array.from({length:s.count},(_,i)=>i+1))
+})
+test('a slow provider never starts parallel generation',async()=>{
+ let resolve,calls=0
+ const e=engine(db(),opts,ctx=>new Promise(r=>{calls++;resolve=()=>r(make(ctx))}))
+ const first=e.tick()
+ await e.tick();await e.tick();resolve();await first
+ assert.equal(calls,1)
+})
+test('disk restart restores world and queue; separate archives share daily cap',async()=>{
+ const dir=mkdtempSync(join(tmpdir(),'imago-'))
+ try{
+ let d=openArchive(dir,'a')
+ await engine(d,opts,make).tick()
+ assert.equal(d.reserve('day',50,65,2),true)
+ d.close();d=openArchive(dir,'a')
+ assert.equal(d.load().pending.length,1)
+ assert.equal(d.recent()[0].n,1)
+ d.close();d=openArchive(dir,'b')
+ assert.equal(d.reserve('day',20,65,2),false)
+ assert.equal(d.load(),null)
+ assert.equal(d.reserve('tomorrow',20,65,2),true)
+ d.close()
+ }finally{rmSync(dir,{recursive:true})}
+})
+test('meter reconciles usage and blocks calls at cap, including unreconciled timeouts',async()=>{
+ const d=db()
+ let calls=0
+ const model=makeModel(d,{...opts,maxCalls:1},async()=>{
+  calls++;return Response.json({status:'completed',usage:{input_tokens:200,output_tokens:100},output:[{content:[{type:'output_text',text:'{}'}]}]})
+ })
+ await model({},0)
+ assert.equal(d.usage(dayOf(0)).micro,price(200,100))
+ await assert.rejects(model({},0),/daily_limit/)
+ assert.equal(calls,1)
+ await assert.rejects(makeModel(d,opts,async()=>{throw Error('timeout')})({},86400000))
+ assert.ok(d.usage(dayOf(86400000)).micro>0)
+ await assert.rejects(makeModel(d,{...opts,limit:1})({},0),/daily_limit/)
+ assert.throws(()=>settings({DAILY_USD_LIMIT:'2.1'}))
+})
+test('unknown actor, missing translation and empty response cannot publish',async()=>{
+ const e=engine(db(),opts,()=>({lines:[{actor:'fake',...part},{actor:'pater',en:'hi'}]}))
+ await e.tick()
+ assert.equal(e.snapshot().status,'invalid_output')
+ assert.equal(e.snapshot().count,0)
+})
+test('read-only HTTP, no keys or preview interaction, chronological API',async t=>{
+ const app=serve(db(),opts,make)
+ await app.family.tick()
+ await new Promise(r=>app.http.listen(0,'127.0.0.1',r))
+ t.after(()=>app.stop())
+ const call=path=>fetch('http://127.0.0.1:'+app.http.address().port+path)
+ assert.equal((await call('/healthz')).status,200)
+ assert.equal((await call('/.env')).status,404)
+ const html=await (await call('/')).text()
+ assert.match(html,/data:image\/webp;base64,/)
+ assert.doesNotMatch(await (await call('/app.js')).text(),/alone|nickname|interactive draft/)
+ const state=await (await call('/api/state')).json()
+ assert.equal(state.lines.length,1)
+ assert.equal(state.ledger.status,'awaiting_wallet')
+ assert.ok(!JSON.stringify(state).includes('only-a-test'))
+ assert.equal((await call('/api/chapter?page=-1')).status,400)
+ assert.equal((await (await call('/api/chapter?page=1')).json()).lines.length,1)
+})
+function encode(hex){
+ let n=BigInt('0x'+hex),v=''
+ while(n){v='123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz'[Number(n%58n)]+v;n/=58n}
+ return v
+}
+const pump='6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P'
+const amm='pAMMBay6oceH9fJKBRHGP5D4bD4sWpmSwMn52FMfXEA'
+const sol='So11111111111111111111111111111111111111112'
+function sample(){
+ return {transaction:{message:{accountKeys:['a','vault'],instructions:[{accounts:['a','vault'],programId:pump,data:encode('1416567bc61cdb84')}]}},
+ meta:{preBalances:[1000,1000],postBalances:[1095,900],fee:5}}
+}
+test('native vault amount, fee payer correction, irrelevant transfers and duplicates',async()=>{
+ const tx=sample()
+ assert.equal(claimAmount(tx,'a'),100)
+ assert.equal(claimAmount(tx,'other'),0)
+ assert.equal(claimAmount({...tx,meta:{err:'failed'}},'a'),0)
+ const d=db()
+ const tr=tracker(d,{address:'a',helius:'fake'},0,async(_url,{body})=>Response.json({result:JSON.parse(body).method==='getTransaction'?tx:[{signature:'test',blockTime:10}]}))
+ await tr.tick();await tr.tick()
+ assert.equal(tr.ledger().lamports,100)
+ tx.transaction.message.instructions[0].programId='other'
+ assert.equal(claimAmount(tx,'a'),0)
+})
+test('Pump v2 and PumpSwap receipts require real WSOL accounts owned by the recipient',()=>{
+ for(const isSwap of [false,true]){
+ const tx=sample(),m=tx.transaction.message
+ m.accountKeys=['a','vault','source','dest']
+ m.instructions=[isSwap?{programId:amm,data:encode('a039592ab58b2b42'),accounts:[sol,'token','a','vault','source','dest']}:
+ {programId:pump,data:encode('cf118af204221338'),accounts:['a','dest','vault','source']}]
+ tx.meta.preTokenBalances=[{accountIndex:2,mint:sol,owner:'vault'},{accountIndex:3,mint:sol,owner:'a'}]
+ tx.meta.preBalances=tx.meta.postBalances
+ tx.meta.innerInstructions=[{index:0,instructions:[{programId:'TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA',parsed:{type:'transferChecked',info:{source:'source',destination:'dest',tokenAmount:{amount:'120'}}}}]}]
+ assert.equal(claimAmount(tx,'a'),120)
+ tx.meta.preTokenBalances[1].owner='other'
+ assert.equal(claimAmount(tx,'a'),0)
+ }
+})
