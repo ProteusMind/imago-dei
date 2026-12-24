@@ -38,7 +38,7 @@ export function serve(db,options,model=makeModel(db,options)){
     res.setHeader('Cache-Control','no-store')
     function send(status,body){
       res.writeHead(status,{'Content-Type':'application/json; charset=utf-8'})
-      res.end(JSON.stringify(body))
+      res.end(JSON.stringify(body,(key,value)=>key==='ru'||key==='voiceRu'?undefined:value))
     }
     try{
       if(req.method!=='GET'&&req.method!=='HEAD')return send(405,{error:'read_only'})
@@ -53,7 +53,7 @@ export function serve(db,options,model=makeModel(db,options)){
       }
       if(path==='/healthz'){db.usage('');return send(200,{ok:true})}
       if(path==='/api/state'){
-        const state=family.snapshot()
+        const {usage,model,...state}=family.snapshot()
         return send(200,{...state,ledger:rewards.ledger(),handle:options.handle,mint:options.mint})
       }
       if(path==='/api/chapter'){

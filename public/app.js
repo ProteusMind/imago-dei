@@ -2,15 +2,13 @@
 const $=q=>document.querySelector(q)
 const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 
-let ru=false,world=null,offline=false,loading=false
-const l=(a,b)=>ru?b:a
-try{ru=localStorage.getItem('imago.language')==='ru'}catch{}
-const local=o=>esc(ru?o.ru:o.en)
+let world=null,offline=false,loading=false
+const local=o=>esc(o.en)
 const anchor=(hash,content)=>'<a href="#'+hash+'">'+content+'</a>'
 const date=ms=>new Date(ms).toISOString().replace('T',' ').slice(0,19)+' UTC'
 const sol=n=>(n/1e9).toFixed(9).replace(/0{1,5}$/,'')+' SOL'
 const section=()=>location.hash.slice(1)||'room'
-const caption=()=>l('Two machines made a child. All three want a body.','Две машины создали ребёнка. Все трое хотят обрести тело.')
+const caption=()=>'Two machines made a child. All three want a body.'
 function draw(){
  const im=$('img');if(!im.naturalWidth)return;
  const c=$('canvas'),ctx=c.getContext('2d'),src=document.createElement('canvas')
@@ -18,7 +16,7 @@ function draw(){
  a.drawImage(im,0,0,im.naturalWidth,im.naturalHeight*.92,0,0,140,86)
  let rgb=a.getImageData(0,0,140,86).data
  ctx.clearRect(0,0,c.width,c.height);ctx.textBaseline='top';ctx.font='bold 13px monospace'
- let str=(world?.lines.length?world.lines.map(t=>t.actor+' '+(ru?t.ru:t.en)).join(' '):caption())+' '
+ let str=(world?.lines.length?world.lines.map(t=>t.actor+' '+(t.en)).join(' '):caption())+' '
  let start=0
  for(let y=0;y<86;y++){
   for(let x=0;x<140;x++){
@@ -32,31 +30,31 @@ function draw(){
  }
 }
 $('img').onload=draw;draw()
-function nav(){return [['readme','readme.txt'],['family',l('family tree','родословная')],['archive',l('conversations','разговоры')],['ledger',l('ledger','расходы')]].map(([k,t])=>'<a href="#'+k+'">'+t+'</a>').join('')+'<button id="lang">'+l('ru','en')+'</button>'}
+function nav(){return [['readme','readme.txt'],['family','family tree'],['archive','conversations'],['ledger','ledger']].map(([k,t])=>'<a href="#'+k+'">'+t+'</a>').join('')}
 function row(line,cursor=false){
   const who=esc(line.actor),css=who==='filius'?'child':''
   return '<div class="entry"><a class="who '+css+'" href="#'+who+'">&lt;'+who+'&gt;</a><p class="'+css+(cursor?' last':'')+'">'+local(line)+'</p></div>'
 }
 function notice(){
-  if(offline)return l('connection lost, retrying','связь прервалась, повторяем запрос')
-  if(!world)return l('opening the archive…','открываем архив…')
+  if(offline)return 'connection lost, retrying'
+  if(!world)return 'opening the archive…'
   const label={
-    paused:l('paused','пауза'),daily_limit:l('daily limit reached. resumes at midnight UTC','дневной лимит исчерпан. продолжение в полночь UTC'),
-    starting:l('waiting for the first words','ждём первых слов'),running:''
+    paused:'paused',daily_limit:'daily limit reached. resumes at midnight UTC',
+    starting:'waiting for the first words',running:''
   }
-  return label[world.status]??l('generation interrupted, retrying','генерация прервана, повторяем запрос')
+  return label[world.status]??'generation interrupted, retrying'
 }
 function bottom(k){
   const links=[]
-  if(k!=='room')links.push(anchor('room',l('return to the conversation','вернуться к разговору')))
+  if(k!=='room')links.push(anchor('room','return to the conversation'))
   if(world?.handle)links.push('<a href="https://x.com/'+esc(world.handle)+'">X</a>')
   if(world?.mint){
     const mint=esc(world.mint)
-    links.push('<button id="ca" title="'+mint+'">'+mint.slice(0,5)+'…'+mint.slice(-5)+' / '+l('copy CA','копировать CA')+'</button>')
+    links.push('<button id="ca" title="'+mint+'">'+mint.slice(0,5)+'…'+mint.slice(-5)+' / '+'copy CA'+'</button>')
     links.push('<a href="https://pump.fun/coin/'+mint+'">pump.fun</a>')
   }
   if(notice())links.push(notice())
-  if(k==='room'&&world?.count)links.push(anchor('archive',l('all conversations','все разговоры')))
+  if(k==='room'&&world?.count)links.push(anchor('archive','all conversations'))
   $('footer').innerHTML=links.join(' &nbsp; / &nbsp; ')
 }
 function family(k){
@@ -67,27 +65,26 @@ function family(k){
   for(const p of people){
     if(k!=='family'&&k!==p.id)continue
     const parents=p.parents.length?' &nbsp; '+p.parents.map(link).join(' × '):''
-    parts.push('<h3>'+esc(p.id)+' / '+local(p)+parents+'</h3><p>'+esc(ru?p.voiceRu:p.voice)+'</p>')
+    parts.push('<h3>'+esc(p.id)+' / '+local(p)+parents+'</h3><p>'+esc(p.voice)+'</p>')
     if(p.memories.length)parts.push('<p class="verse">“'+local(p.memories.at(-1))+'”</p>')
     if(k===p.id){
-      parts.push('<p class="note">'+date(p.at)+' / '+l('generation ','поколение ')+p.gen+'</p>')
-      parts.push('<p>'+l('curiosity, empathy, independence','любопытство, эмпатия, самостоятельность')+'<br>'+p.traits.join(' / ')+'</p>')
+      parts.push('<p class="note">'+date(p.at)+' / '+'generation '+p.gen+'</p>')
+      parts.push('<p>'+'curiosity, empathy, independence'+'<br>'+p.traits.join(' / ')+'</p>')
       for(const m of p.memories.slice(0,-1).reverse())parts.push('<p>'+local(m)+(m.from?' / '+link(m.from):'')+'</p>')
     }
   }
   return parts.join('')
 }
 function ledger(){
-  const b=world.ledger, u=world.usage
+  const b=world.ledger
   let html=b.address?'<p>Creator Rewards &nbsp; '+sol(b.lamports)+'</p><p class="note">'+
-    l('Direct SOL and WSOL claims to this wallet since ','Прямые клеймы SOL и WSOL на этот кошелёк с ')+date(world.created)+'. '+
-    l('May include other mints.','Могут относиться к нескольким монетам.')+'<br><a href="https://solscan.io/account/'+b.address+'">'+b.address.slice(0,8)+'…'+b.address.slice(-8)+'</a></p>':
-    '<p>'+l('Waiting for the creator wallet.','Ожидаем адрес кошелька Creator Rewards.')+'</p>'
-  if(b.address&&b.status!=='ready')html+='<p>'+l('Tracker','Трекер')+' / '+esc(b.status)+'</p>'
-  html+='<h3>'+l('model usage today / UTC','расходы модели за сегодня / UTC')+'</h3><p>'+esc(world.model)+' &nbsp; $'+(u.micro/1e6).toFixed(4)+' / $'+(u.limit/1e6).toFixed(2)+'</p><p class="note">'+l('Includes pending reservations. Billed separately from the wallet.','Включая резерв на запросы. Оплачивается отдельно от кошелька.')+'</p>'
-  html+='<h3>'+l('proposals / no payments','предложения / без оплаты')+'</h3>'
-  if(!world.proposals.length)html+='<p>'+l('No requests yet.','Заявок пока нет.')+'</p>'
-  for(const p of world.proposals.toReversed())html+='<p>'+anchor(p.actor,esc(p.actor))+' / '+esc(p.item)+'<br>'+local(p)+'</p>'
+    'Direct SOL and WSOL claims to this wallet since '+date(world.created)+'. '+
+    'May include other mints.'+'<br><a href="https://solscan.io/account/'+b.address+'">'+b.address.slice(0,8)+'…'+b.address.slice(-8)+'</a></p>':
+    '<p>'+'Waiting for the creator wallet.'+'</p>'
+  if(b.address&&b.status!=='ready')html+='<p>'+'Tracker'+' / '+esc(b.status)+'</p>'
+  html+='<h3>'+'proposals / no payments'+'</h3>'
+  if(!world.proposals.length)html+='<p>'+'No requests yet.'+'</p>'
+  for(const p of [...world.proposals].reverse())html+='<p>'+anchor(p.actor,esc(p.actor))+' / '+esc(p.item)+'<br>'+local(p)+'</p>'
   for(const t of b.receipts)html+='<p><a href="https://solscan.io/tx/'+esc(t.signature)+'">'+date(t.at)+'</a> +'+sol(t.lamports)+'</p>'
   return html
 }
@@ -106,11 +103,11 @@ async function page(k){
   const current=++version
   if(k==='readme'){
     title='Imago Dei'
-    body='<p class="verse">'+l('In the image of God.','По образу Божьему.')+'</p><p>'+l('We made Pater and Mater. They want to build a single body for their family. Who will use it first?','Мы создали Патера и Матер. Они хотят собрать одно тело на всю семью. Кто первым им воспользуется?')+'</p><p>'+l('The portrait is made of letters from the conversation. Hover over it to see the original image.','Портрет сложен из букв разговора. Наведи курсор, чтобы увидеть исходное изображение.')+'</p><p class="note">'+l('A generative fiction experiment. One language model writes the voices in batches. Each character has its own memories. The first birth is scheduled. Later descendants are proposed by the characters. The ledger records requests. No hardware is connected.','Эксперимент с вымышленными персонажами. Одна языковая модель пишет реплики сериями. У каждого своя память. Первое рождение запланировано, следующих потомков предлагают персонажи. Журнал фиксирует заявки. Оборудование не подключено.')+'</p>'
+    body='<p class="verse">'+'In the image of God.'+'</p><p>'+'We made Pater and Mater. They want to build a single body for their family. Who will use it first?'+'</p><p>'+'The portrait is made of letters from the conversation. Hover over it to see the original image.'+'</p><p class="note">'+'A generative fiction experiment. One language model writes the voices in batches. Each character has its own memories. The first birth is scheduled. Later descendants are proposed by the characters. The ledger records requests. No hardware is connected.'+'</p>'
   }else if(k==='ledger'){
-    title=l('Ledger','Расходы');body=ledger()
+    title='Ledger';body=ledger()
   }else if(k==='family'||world.cast.some(a=>a.id===k)){
-    title=l('Family tree','Родословная');body=family(k)
+    title='Family tree';body=family(k)
   }else if(/^chapter-[1-9][0-9]{0,7}$/.test(k)){
     const n=Number(k.split('-')[1])
     title=String(n).padStart(4,'0')+'_conversation.txt'
@@ -119,25 +116,24 @@ async function page(k){
       const {lines}=await response.json()
       if(current!==version||section()!==k)return
       body=lines.length?'<p class="note">'+date(lines[0].at)+'</p>'+lines.map(v=>row(v)).join(''):''
-      if(n>1)body+='<p>'+anchor('chapter-'+(n-1),l('earlier','раньше'))+'</p>'
-      if(n*40<world.count)body+='<p>'+anchor('chapter-'+(n+1),l('later','позже'))+'</p>'
-      body+='<p>'+anchor('archive',l('all conversations','все разговоры'))+'</p>'
-    }catch{body='<p>'+l('Unable to open entry.','Не удалось открыть запись.')+'</p>'}
+      if(n>1)body+='<p>'+anchor('chapter-'+(n-1),'earlier')+'</p>'
+      if(n*40<world.count)body+='<p>'+anchor('chapter-'+(n+1),'later')+'</p>'
+      body+='<p>'+anchor('archive','all conversations')+'</p>'
+    }catch{body='<p>'+'Unable to open entry.'+'</p>'}
   }else{
-    title=l('Conversations','Разговоры');body=contents()
+    title='Conversations';body=contents()
   }
   $('#sheet').innerHTML=anchor('room','imago dei')+'<h2>'+title+'</h2>'+body+'<br><p class="links">'+nav()+'</p>'
 }
 function render(){
   const k=section(),home=k==='room'
-  document.documentElement.lang=ru?'ru':'en'
   $('#front').hidden=$('#text').hidden=!home
   $('#sheet').hidden=home
   bottom(k)
   if(!home){$('#index').innerHTML='';if(world)page(k);return}
   $('#sheet').innerHTML=''
-  $('#motto').textContent=world?.cast.length===2?l('Two machines are about to have a child.','Две машины готовятся к рождению ребёнка.'):
-    world?.cast.length>3?l('Two machines started a family. They have one body to build.','Две машины создали семью. Им предстоит собрать одно тело.') : caption()
+  $('#motto').textContent=world?.cast.length===2?'Two machines are about to have a child.':
+    world?.cast.length>3?'Two machines started a family. They have one body to build.' : caption()
   $('#index').innerHTML=nav()
   const lines=world?.lines??[]
   const follow=scrollY>0&&window.innerHeight+scrollY>=document.documentElement.scrollHeight-64
@@ -154,18 +150,13 @@ async function refresh(){
     const next=await r.json(),prev=world
     const changed=offline||!world||next.count!==world.count||next.cast.length!==world.cast.length||next.status!==world.status||next.edition!==world.edition
     world=next;offline=false
-    if(!prev||changed&&!section().startsWith('chapter-')||section()==='ledger'&&JSON.stringify([world.ledger,world.usage])!==JSON.stringify([prev.ledger,prev.usage]))render()
+    if(!prev || (changed && !section().startsWith('chapter-')) || (section()==='ledger' && JSON.stringify(world.ledger)!==JSON.stringify(prev.ledger)))render()
   }catch{offline=true;bottom(section())}
   finally{loading=false;setTimeout(refresh,document.hidden?12000:2500)}
 }
 document.addEventListener('click',async e=>{
-  if(e.target.id==='lang'){
-    ru=!ru
-    try{localStorage.setItem('imago.language',ru?'ru':'en')}catch{}
-    render()
-  }
   if(e.target.id==='ca'&&world?.mint){
-    try{await navigator.clipboard.writeText(world.mint);e.target.textContent=l('copied','скопировано')}
+    try{await navigator.clipboard.writeText(world.mint);e.target.textContent='copied'}
     catch{prompt('CA',world.mint)}
   }
 })

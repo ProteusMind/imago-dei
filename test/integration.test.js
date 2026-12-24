@@ -71,8 +71,8 @@ test('meter reconciles usage and blocks calls at cap, including unreconciled tim
  await assert.rejects(makeModel(d,{...opts,limit:1})({},0),/daily_limit/)
  assert.throws(()=>settings({DAILY_USD_LIMIT:'2.1'}))
 })
-test('unknown actor, missing translation and empty response cannot publish',async()=>{
- const e=engine(db(),opts,()=>({lines:[{actor:'fake',...part},{actor:'pater',en:'hi'}]}))
+test('unknown actor, missing English text and empty response cannot publish',async()=>{
+ const e=engine(db(),opts,()=>({lines:[{actor:'fake',...part},{actor:'pater',en:'тест'}]}))
  await e.tick()
  assert.equal(e.snapshot().status,'invalid_output')
  assert.equal(e.snapshot().count,0)
@@ -87,9 +87,11 @@ test('read-only HTTP, no keys or preview interaction, chronological API',async t
  assert.equal((await call('/.env')).status,404)
  const html=await (await call('/')).text()
  assert.match(html,/data:image\/webp;base64,/)
- assert.doesNotMatch(await (await call('/app.js')).text(),/alone|nickname|interactive draft/)
+ assert.doesNotMatch(await (await call('/app.js')).text(),/alone|nickname|interactive draft|model usage today|pending reservations|расходы модели|world.usage|imago.language|id="lang"|[а-яё]/i)
  const state=await (await call('/api/state')).json()
  assert.equal(state.lines.length,1)
+ assert.equal('usage' in state,false)
+ assert.equal('model' in state,false)
  assert.equal(state.ledger.status,'awaiting_wallet')
  assert.ok(!JSON.stringify(state).includes('only-a-test'))
  assert.equal((await call('/api/chapter?page=-1')).status,400)
