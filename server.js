@@ -19,7 +19,7 @@ export function settings(e) {
   const limit=Math.floor(1e6*Number(e.DAILY_USD_LIMIT??2))
   if(!Number.isSafeInteger(limit)||limit<0||limit>2000000)throw Error('Invalid DAILY_USD_LIMIT')
   return {address,mint,handle,limit,edition:e.ARCHIVE_ID||'test-01',active:e.ENGINE_MODE==='active',
-    helius:e.HELIUS_API_KEY,key:e.OPENAI_API_KEY,delay:integer('TURN_SECONDS',7,5,3600)*1000,
+    helius:e.HELIUS_API_KEY,key:e.OPENAI_API_KEY,delay:integer('TURN_SECONDS',25,5,3600)*1000,
     maxCalls:integer('DAILY_CALL_LIMIT',3600,0,4000)}
 }
 

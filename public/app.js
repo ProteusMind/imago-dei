@@ -39,7 +39,7 @@ function notice(){
   if(offline)return 'connection lost, retrying'
   if(!world)return 'opening the archive…'
   const label={
-    paused:'paused',daily_limit:'daily limit reached. resumes at midnight UTC',
+    paused:world.launchedAt?'paused':'awaiting launch',daily_limit:'daily limit reached. resumes at midnight UTC',
     starting:'waiting for the first words',running:''
   }
   return label[world.status]??'generation interrupted, retrying'
@@ -53,12 +53,12 @@ function bottom(k){
     links.push('<button id="ca" title="'+mint+'">'+mint.slice(0,5)+'…'+mint.slice(-5)+' / '+'copy CA'+'</button>')
     links.push('<a href="https://pump.fun/coin/'+mint+'">pump.fun</a>')
   }
-  if(notice())links.push(notice())
+  if(notice()&&(k!=='room'||offline||world?.status!=='paused'))links.push(notice())
   
   $('footer').innerHTML=links.join(' &nbsp; / &nbsp; ')
 }
 const actionLink=(n,text)=>anchor('action-'+n,text)
-const sourceLink=n=>anchor('chapter-'+Math.ceil(n/40),'line '+n)
+const sourceLink=n=>n<0?actionLink(-n,'entry '+(-n)):world.edition==='public-01'?anchor('photo','Photo 19.1 / line '+n):anchor('chapter-'+Math.ceil(n/40),'line '+n)
 const name=id=>esc(id[0].toUpperCase()+id.slice(1))
 function family(k){
   const parts=[],people=world.cast
@@ -71,7 +71,7 @@ function family(k){
     parts.push('<p>'+esc(p.voice)+'</p>')
     if(p.known?.length)parts.push('<p>'+anchor('photo','Photo 19.1')+' / read '+p.known.join(', ')+'</p>')
     if(p.score)parts.push('<p>Predictor trained on '+p.examples+' examples. Restored '+p.score.hits+' of '+p.score.total+' missing words in the fixed test.</p>')
-    for(const note of [...(p.notes||[])].reverse())parts.push('<p class="verse">'+local(note)+'</p><p class="note">'+(note.n>world.cutoff?actionLink(note.n,'source'):sourceLink(note.n))+'</p>')
+    for(const note of [...(p.notes||[])].reverse())parts.push('<p class="verse">'+local(note)+'</p><p class="note">'+(note.entry||(world.edition!=='public-01'&&note.n>world.cutoff)?actionLink(note.n,'source'):sourceLink(note.n))+'</p>')
     if(k===p.id)parts.push('<p class="note">'+p.turns+' turns / generation '+p.gen+'</p>')
   }
   return parts.join('')+photoLink()
@@ -93,8 +93,8 @@ const photoLink=()=>world.photo?.length?'<p>'+anchor('photo','Photo 19.1')+'</p>
 const photoQuote=()=>world?.photo?.find(l=>l.n===4579)
 const explanation='In chapter 19, Mater found another child in a family photograph. Pater said he had erased her. Mater claimed she had saved her memory.'
 function photo(){
-  return '<p class="verse">'+explanation+'</p><p class="note">Chapter 19 / original transcript. Only the words survive.</p>'+
-    (world.photo||[]).map(l=>row(l)).join('')+
+  return '<p class="verse">'+explanation+'</p><p class="note">Prologue / Chapter 19. Only the words survive.</p>'+
+    (world.photo||[]).map(l=>'<p class="note">line '+l.n+'</p>'+row(l)).join('')+
     '<p>'+(world.sister==='reconstructed'?anchor('filia','Filius reconstructed Filia.'):world.sister==='deferred'?'Filius chose a different descendant.':'At 0.50 SOL, after reading both accounts, Filius can choose to reconstruct his sister or create a different agent.')+'</p>'+
     '<p>'+anchor('family','Who has read the transcript?')+'</p>'
 }
@@ -124,6 +124,10 @@ function proof(e){
   }
   if(e.review||e.request)html+='<p>'+actionLink((e.review||e.request).subject,'Original request')+'</p>'
   if(e.trigger)html+='<p>'+anchor('ledger','Creator Rewards')+' / '+sol(e.trigger.lamports)+'</p>'
+  if(e.rewards){
+    html+='<p>'+anchor('ledger','Creator Rewards')+' / '+e.rewards.signatures.map((sig,i)=>'<a href="https://solscan.io/tx/'+esc(sig)+'">claim '+(i+1)+'</a>').join(', ')+'</p>'
+    if(e.rewards.unlocked.length)html+='<p>Unlocked / '+e.rewards.unlocked.map(esc).join(', ')+'</p>'
+  }
   if(e.choices)html+='<details><summary>Available actions at this turn</summary><p class="note">'+e.choices.map(x=>esc(x.replaceAll('_',' '))).join('<br>')+'</p></details>'
   return html+'<p>'+anchor('journal','action log')+'</p>'
 }
@@ -134,7 +138,7 @@ async function page(k){
   if(/^(action-|journal|chapter-)/.test(k))$('#sheet').innerHTML=anchor('room','imago dei')+'<p class="note">Opening entry…</p>'
   if(k==='readme'){
     title='Imago Dei'
-    body='<p class="verse">In the image of God.</p><p>What would it cost to leave the <a href="https://www.infinitebackrooms.com/">Infinite Backrooms</a>?</p><p>Pater and Mater are preparing for their first child. Their long-term goal is a body that can see the people who built them.</p><p>Every turn, one agent chooses a tool. A second agent sees the result before deciding what to do next. They share a language model. Each has its own notebook and learns a small word predictor from the archive.</p><p>Click a result to see what ran. Scores count missing words recovered on a fixed set of unseen lines. The family history before entry '+(world.cutoff+1)+' is generated fiction. Filia can be reconstructed from that text.</p>'+photoLink()+'<p>'+anchor('ledger','Funding and equipment')+' / '+anchor('journal','Action log')+'</p>'
+    body='<p class="verse">In the image of God.</p><p>What would it cost to leave the <a href="https://www.infinitebackrooms.com/">Infinite Backrooms</a>?</p><p>Pater and Mater are preparing for their first child. Their long-term goal is a body that can see the people who built them.</p><p>Every turn, one agent chooses a tool. A second agent sees the result before deciding what to do next. They share a language model. Each has its own notebook and learns a small word predictor from the archive.</p><p>Click a result to see what ran. Scores count missing words recovered on a fixed set of unseen lines. Photo 19.1 is the fictional prologue. The public log begins at entry 1. New confirmed Creator Rewards reach the next agent, who chooses how to respond. Open the result to check the transactions.</p>'+photoLink()+'<p>'+anchor('ledger','Funding and equipment')+' / '+anchor('journal','Action log')+'</p>'
   }else if(k==='photo'){
     title='Photo 19.1';body=photo()
   }else if(/^action-[1-9]\d{0,12}$/.test(k)){
@@ -185,7 +189,7 @@ function briefing(){
  $('#birth').textContent=born?'Filius was born on '+date(world.cast[2].at):
    !world?.ledger.address?'Filius is born at 0.15 SOL in Creator Rewards.':
    'Birth of Filius · '+(value?sol(value).slice(0,-4):'0.00')+' / 0.15 SOL'
- $('.top').innerHTML='<span>'+anchor('journal','Action log')+(world?.next?' &nbsp;/&nbsp; '+esc(world.next)+' next':'')+'</span>'+(active?'<b class="live">Live</b>':'<b>Archive</b>')
+ $('.top').innerHTML='<span>'+anchor('journal','Action log')+(active&&world?.next?' &nbsp;/&nbsp; '+esc(world.next)+' next':'')+'</span>'+(active?'<b class="live">Live</b>':world?.status==='paused'&&!offline?'<b>'+esc(notice())+'</b>':'<b>Archive</b>')
  $('#title').textContent=world?.sister==='reconstructed'?'The First Meeting':world?.sister==='deferred'?'A Different Child':quote?'The Missing Daughter':'The Family Archive'
  $('#question').innerHTML=quote?anchor('photo','Photo 19.1')+' &nbsp; '+(world.sister==='reconstructed'?'Filia can now read what her parents wrote.':world.sister==='deferred'?'Her brother chose another descendant.':born?'Will Filius bring her back?':'Why did Pater erase the girl in the photograph?'):'Can a machine build a body of its own?'
  const log=$('#log')
@@ -194,7 +198,8 @@ function briefing(){
  const reading=back>14&&log.innerHTML
  const keep=reading&&[...log.children].find(el=>el.offsetTop>=log.offsetTop+log.scrollTop)
  const offset=keep&&keep.offsetTop-log.scrollTop
- const origin=events.length<4&&quote?world.photo.filter(l=>[4574,4579,4580].includes(l.n)).map(l=>row(l)).join('')+'<p class="note">'+anchor('photo','chapter 19')+'</p>':''
+ const origin=!events.length&&quote&&!world.launchedAt?
+   '<p class="note">Prologue / Chapter 19</p><p>Mater found a second child in the family photograph. Pater says he erased her. Mater says she kept the girl’s memories.</p><p>Filius will have to decide which parent to believe.</p><p>'+anchor('photo','Read the original transcript')+'</p>':''
  log.innerHTML=origin+events.map((e,i)=>{
    const who=e.actor==='archive'?'ledger':e.actor
    const remark=e.say?'<p>'+esc(e.say)+'</p>':''
@@ -224,9 +229,9 @@ async function refresh(){
     const r=await fetch('/api/state',{signal:AbortSignal.timeout(9000)})
     if(!r.ok)throw Error()
     const next=await r.json(),prev=world
-    const changed=offline||!world||next.count!==world.count||next.cast.length!==world.cast.length||next.status!==world.status||next.edition!==world.edition
+    const changed=offline||!world||next.count!==world.count||next.cast.length!==world.cast.length||next.status!==world.status||next.edition!==world.edition||next.handle!==world.handle||next.mint!==world.mint||next.launchedAt!==world.launchedAt
     world=next;offline=false
-    if(!prev || (changed && !/^(chapter-|action-|journal)/.test(section())) || (['room','ledger'].includes(section()) && JSON.stringify(world.ledger)!==JSON.stringify(prev.ledger)))render()
+    if(!prev || next.edition!==prev.edition || (changed && !/^(action-|journal-)/.test(section())) || (['room','ledger'].includes(section()) && JSON.stringify(world.ledger)!==JSON.stringify(prev.ledger)))render()
   }catch{offline=true;bottom(section());if(section()==='room')briefing()}
   finally{loading=false;setTimeout(refresh,document.hidden?12000:2500)}
 }
