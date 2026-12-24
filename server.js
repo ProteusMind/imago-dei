@@ -52,6 +52,8 @@ export function serve(db,options,model=makeModel(db,options)){
         res.end(zip?file.zip:file.data);return
       }
       if(path==='/healthz'){db.usage('');return send(200,{ok:true})}
+      // The public archive can be read by the standalone preview. No credentials or writes.
+      if(path==='/api/state'||path==='/api/chapter')res.setHeader('Access-Control-Allow-Origin','*')
       if(path==='/api/state'){
         const {usage,model,...state}=family.snapshot()
         return send(200,{...state,ledger:rewards.ledger(),handle:options.handle,mint:options.mint})
