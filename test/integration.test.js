@@ -220,3 +220,23 @@ test('a repeated exchange or invented winner cannot award a right',async()=>{
   assert.deepEqual(d.decisions(12),[])
  }
 })
+
+test('the will locks out one parent for the entire birth chapter, even on restart',async()=>{
+ for(const order of ['accuse','disown','summon']){
+   let now=0
+   const d=db(),run=()=>engine(d,{...opts,address:'a'},ctx=>({...make(ctx),order}),()=>now)
+   let e=run()
+   for(let i=0;i<12;i++){await e.tick();now+=7000}
+   const w=e.snapshot().story.will.order
+   assert.equal(w.target,order==='summon'?'pater':'mater')
+   d.sync('a',{},[{signature:'s1',at:now,lamports:150000000}])
+   for(let i=0;i<12;i++){
+     if(i===4){e.stop();e=run()}
+     await e.tick();now+=7000
+   }
+   const {lines}=e.snapshot()
+   assert.equal(lines.length,12)
+   assert.equal(lines[0].actor,'filius')
+   assert.ok(lines.every(l=>l.actor!==w.excluded))
+ }
+})

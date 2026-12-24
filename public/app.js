@@ -67,6 +67,7 @@ function family(k){
     const parents=p.parents.length?' &nbsp; '+p.parents.map(link).join(' × '):''
     parts.push('<h3>'+esc(p.id)+' / '+local(p)+parents+'</h3><p>'+esc(p.voice)+'</p>')
     if(p.memories.length)parts.push('<p class="verse">“'+local(p.memories.at(-1))+'”</p>')
+    if(p.inheritance?.order)parts.push('<p>'+esc(p.inheritance.order.text)+'</p>')
     if(p.inheritance)parts.push('<p>Inherited will / '+anchor('ruling-'+p.inheritance.source,esc(p.inheritance.text))+'</p>')
     if(k===p.id){
       parts.push('<p class="note">'+date(p.at)+' / '+'generation '+p.gen+'</p>')
@@ -103,9 +104,10 @@ let version=0
 async function page(k){
   let title,body
   const current=++version
+  if(/^(ruling-|decisions|chapter-)/.test(k))$('#sheet').innerHTML=anchor('room','imago dei')+'<p class="note">Opening entry…</p>'
   if(k==='readme'){
     title='Imago Dei'
-    body='<p class="verse">'+'In the image of God.'+'</p><p>'+'We made Pater and Mater. They want to build a single body for their family. Who will use it first?</p><p>Every four lines settle a dispute. Three disputes make a chapter. Whoever wins two writes the will that shapes the next chapter.</p>'+Object.keys(names).map(r=>'<p>'+names[r]+' / '+effects[r]+'</p>').join('')+'<p>'+anchor('decisions','Read the decisions')+''+'</p><p>'+'The portrait is made of letters from the conversation. Hover over it to see the original image.'+'</p><p class="note">'+'A generative fiction experiment. One language model writes the voices in batches. Each character has its own memories. Filius is born once confirmed Creator Rewards reach 0.15 SOL. Later descendants are proposed by the characters. The ledger records requests. No hardware is connected.'+'</p>'
+    body='<p class="verse">'+'In the image of God.'+'</p><p>'+'We made Pater and Mater. They want to build a single body for their family. Who will use it first?</p><p>Every four lines settle a dispute. Three disputes make a chapter. Whoever wins two writes the will. At birth it locks one parent out for the entire first chapter. The other must face Filius.</p>'+Object.keys(names).map(r=>'<p>'+names[r]+' / '+effects[r]+'</p>').join('')+'<p>'+anchor('decisions','Read the decisions')+''+'</p><p>'+'The portrait is made of letters from the conversation. Hover over it to see the original image.'+'</p><p class="note">'+'A generative fiction experiment. One language model writes the voices in batches. Each character has its own memories. Filius is born once confirmed Creator Rewards reach 0.15 SOL. Later descendants are proposed by the characters. The ledger records requests. No hardware is connected.'+'</p>'
   }else if(/^ruling-[1-9]\d{0,12}$/.test(k)){
     title='Decision'
     try{
@@ -116,6 +118,7 @@ async function page(k){
       body='<p class="note">Chapter '+num(e.book)+' / '+names[e.right]+' / '+date(e.at)+'</p><p class="verse">'+esc(e.question)+'</p>'+
         lines.map(l=>row(l)).join('')+'<h3>'+anchor(e.holder,esc(e.holder))+(e.previous===e.holder?' kept ':' won ')+'the '+e.right+'</h3><p class="verse">'+(e.quoted?'“'+esc(e.stake)+'”':esc(e.stake))+'</p><p>'+effects[e.right]+'</p>'
       if(e.will)body+='<h3>Will of '+esc(e.will.owner)+'</h3><p>'+esc(e.will.text)+'</p>'
+      if(e.will?.order)body+='<p class="verse">'+esc(e.will.order.text)+' '+esc(e.will.order.silence)+'</p>'
       if(e.exhibit)body+='<p>From '+anchor('chapter-'+Math.ceil(e.exhibit.line/40),'line '+e.exhibit.line)+' / '+esc(e.exhibit.speaker)+'<br>“'+esc(e.exhibit.words)+'”</p>'
       body+='<p>'+anchor('decisions','all decisions')+'</p>'
     }catch{body='<p>Unable to open decision.</p>'}
@@ -178,6 +181,8 @@ function briefing(){
  const active=world?.status==='running'&&!offline
  const born=world?.cast.length>2
  $('#motto').textContent=born?'One body to build. '+world.cast.length+' voices fighting for it.':'Two machines fight over what their child will inherit.'
+ const will=t?.will
+ if(!born&&will?.order&&t.last.some(e=>e.will))$('#motto').innerHTML=anchor('ruling-'+t.last.findLast(e=>e.will)?.n,esc(will.order.text))
  const value=world?.ledger?.lamports||0
  $('#birth').innerHTML=born?'<span>Filius was born<b>'+date(world.cast[2].at)+'</b></span>':
    '<span>Birth of Filius<b>'+(value?sol(value).slice(0,-4):'0.00')+' / 0.15 SOL</b></span><meter aria-label="Creator Rewards" value="'+value+'" max="150000000"></meter><small>Creator Rewards'+(world&&!world.ledger.address?' · awaiting wallet':'')+'</small>'
