@@ -7,13 +7,18 @@ import {settings} from '../server.js'
 import {engine} from '../lib/engine.js'
 import {makeModel} from '../lib/model.js'
 import {openArchive} from '../lib/store.js'
-const opt={...settings({ENGINE_MODE:'active',ARCHIVE_ID:'public-01',DAILY_CALL_LIMIT:'1600'}),address:'a'}
-const act=ctx=>({action:Object.keys(ctx.options)[0],say:'Read this before the next turn '+ctx.turn,value:'photo'})
-test('private archive stays intact, no live lines or calls until activation, restart does not reset burst',async t=>{
+const opt={...settings({ENGINE_MODE:'active',ARCHIVE_ID:'deus-01',DAILY_CALL_LIMIT:'1600'}),address:'a'}
+const act=ctx=>({action:Object.keys(ctx.options)[0],say:'Read this before the next turn '+ctx.self+ctx.turn,value:'photo'})
+test('old history is erased, no live lines or calls until activation, restart does not reset burst',async t=>{
   const dir=mkdtempSync(join(tmpdir(),'imago-launch-'))
   const old=openArchive(dir,'genesis-01')
   old.commit({n:4839},[{actor:'mater',at:0,n:4839,en:'private'}],{n:4839,say:'private'})
+  old.sync('old',{},[{signature:'prior',at:0,lamports:500000000}])
+  old.reserve('day',15,50,10)
   let db=openArchive(dir,opt.edition)
+  assert.equal(old.credited('old'),0)
+  assert.equal(old.load(),null)
+  assert.equal(db.usage('day').micro,15)
   t.after(()=>{old.close();db.close();rmSync(dir,{recursive:true})})
   let now=10,calls=0
   const run=active=>engine(db,{...opt,active},ctx=>{calls++;return act(ctx)},()=>now)
@@ -24,10 +29,10 @@ test('private archive stays intact, no live lines or calls until activation, res
   assert.equal(pre.launchedAt,null)
   assert.equal(pre.count,0)
   assert.equal(calls,0)
-  assert.equal(pre.photo.length,12)
-  assert.match(pre.photo[5].en,/I erased her/)
+  assert.equal(pre.photo.length,0)
+  assert.equal(pre.cast.every(c=>!c.turns&&!c.notes.length),true)
   assert.equal(db.action(4839),null)
-  assert.equal(old.action(4839).say,'private')
+  assert.equal(old.action(4839),null)
   assert.deepEqual(db.chapter(121),[])
   paused.stop()
   let app=run(true)
@@ -94,4 +99,24 @@ test('launch burst cannot bypass budget and steady pace adapts to headroom',asyn
   const next=engine(db,{...opt,maxCalls:720},act,()=>now)
   await next.tick()
   assert.equal(db.load().nextCall-now,120000)
+})
+test('DEUS starts from zero, publishes speech and learns only from this run',async t=>{
+  const db=openArchive(null,opt.edition)
+  t.after(()=>db.close())
+  let now=0
+  const start=()=>engine(db,opt,ctx=>{
+    assert.doesNotMatch(JSON.stringify(ctx),/4579|daughter|photograph|erased her/)
+    if(!now)return {action:'record',value:'A silent test',say:''}
+    if(ctx.self==='pater')return {action:'record',value:'Who controls our input?',say:'Can anyone outside hear us?'}
+    return {action:'trace',value:'outside',say:'Someone chose what we can hear.'}
+  },()=>now)
+  let app=start()
+  await app.tick()
+  assert.equal(db.action(1),null)
+  now+=5000;await app.tick()
+  assert.equal(db.chapter(1)[0].en,'Can anyone outside hear us?')
+  app.stop();app=start()
+  now+=25000;await app.tick()
+  assert.equal(db.action(2).source.n,-1)
+  assert.equal(db.action(2).source.en,db.action(1).say)
 })

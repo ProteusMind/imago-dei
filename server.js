@@ -85,7 +85,7 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
   const db=openArchive(process.env.DATA_DIR||'./data',options.edition)
   const app=serve(db,options)
   app.http.listen(Number(process.env.PORT||3000),'0.0.0.0',()=>{
-    console.log('Imago Dei ready',options.active?'active':'paused')
+    console.log('DEUS EX SILICIO ready',options.active?'active':'paused')
     app.start()
   })
   for(const signal of ['SIGINT','SIGTERM'])process.once(signal,()=>{
